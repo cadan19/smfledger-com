@@ -32,8 +32,8 @@ const SITE_CFG = {
     tagline: "The Bankable SAF Index — e-SAF FID, Offtake, UDB & ReFuelEU Aviation Ledger",
     title: "SAF.REPORT | Bankable Aviation SAF, e-SAF FID & ReFuelEU Ledger",
     desc: "Independent public ledger tracking verified aviation SAF offtake deals, e-SAF FID milestones, HEFA/AtJ/PtL pathways, ReFuelEU Aviation (EU 2023/2405), UK SAF Mandate, CORSIA, and UDB/PoS signals.",
-    accent: "#0284C7",
-    accentDark: "#0369A1",
+    accent: "#0F5C6E",
+    accentDark: "#0A4351",
     bg: "#F8FAFC",
     nav: [
       { label: "Map & Ledger", href: "#ledger" },
@@ -523,6 +523,11 @@ pre{background:#0F172A;color:#E2E8F0;padding:14px;border-radius:8px;overflow-x:a
 .footer{border-top:1px solid var(--border);padding:26px 0;color:var(--muted);font-size:13px;background:#fff}
 .footer-flex{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .hp{position:absolute;left:-9999px;opacity:0}
+.lang-switch{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-left:6px;background:#F8FAFC}
+.lang-btn{background:transparent;color:#475569;border:0;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.lang-btn+.lang-btn{border-left:1px solid var(--border)}
+.lang-btn.active{background:var(--accent);color:#fff}
+.lang-btn:hover:not(.active){background:#E2E8F0;color:var(--navy)}
 @media (max-width:640px){.wrap{padding:0 14px}#cm-map{height:300px}.card{padding:16px}.cm-desk-badge{padding:8px 10px;font-size:10px;letter-spacing:.05em}.cm-desk-ticker{font-size:11px}}
 `;
 }
@@ -658,9 +663,9 @@ function inquiryScriptHtml() {
 function legalDisclaimerHtml() {
   return `
     <div class="legal-box" id="legal">
-      <h2>Legal Notice, Methodological Scope &amp; GDPR Zero-Tracking Declaration</h2>
+      <h2 data-i18n="legal_h2">Legal Notice, Methodological Scope &amp; GDPR Zero-Tracking Declaration</h2>
       <p style="margin:0 0 8px;"><strong>Informational &amp; Digest-Only Boundary:</strong> Clean Molecules Suite (<code>cleanmolecules.org</code>, <code>saf.report</code>, <code>smfledger.com</code>) publishes factual, timestamped attestations derived from public corporate, port, and regulatory sources covering aviation SAF (ReFuelEU Aviation EU 2023/2405, UK SAF Mandate, CORSIA, UDB/PoS) and sustainable maritime fuels (FuelEU Maritime, EU ETS). Content does <em>not</em> constitute investment, legal, financial, or statutory compliance certification advice.</p>
-      <p style="margin:0 0 8px;"><strong>M&amp;A Data Scope &amp; Private Archive:</strong> Public feeds and detail pages expose latest verified record metadata and SHA-256 digests only. Full multi-year historical time series and raw NDA-only verification archives are strictly confidential and reserved for institutional/M&amp;A licensing.</p>
+      <p style="margin:0 0 8px;"><strong>M&amp;A Data Scope &amp; Private Archive (<code>latest_attestation_only</code>):</strong> Public feeds and detail pages strictly enforce <code>public_scope: "latest_attestation_only"</code>, exposing latest verified record metadata and SHA-256 digests only. Full multi-year historical time series and raw NDA-only verification archives are strictly confidential and reserved for institutional/M&amp;A licensing.</p>
       <p style="margin:0;"><strong>GDPR Zero-Tracking:</strong> Interactive global maps on outlet pages load static <strong>Esri World Dark Gray</strong> basemap tiles (<code>server.arcgisonline.com</code>) with an automatic <strong>OpenStreetMap</strong> (<code>tile.openstreetmap.org</code>) fallback purely for static geographic display. This website sets <strong>no cookies</strong>, loads <strong>no third-party advertising or analytics trackers</strong>, and performs zero cross-site profiling. Optional inquiry or NDA submissions are processed solely to respond to the request (commercial, auditor, M&amp;A &amp; GDPR / AVG contact: <a href="mailto:info@cleanmolecules.org">info@cleanmolecules.org</a>).</p>
     </div>`;
 }
@@ -668,6 +673,9 @@ function legalDisclaimerHtml() {
 function renderShell({ title, description, canonicalPath, jsonLd, extraHead = "", bodyHtml }) {
   const canonicalUrl = `${cfg.domain}${canonicalPath}`;
   const navHtml = cfg.nav.map((n) => renderAnchor(n.href, escHtml(n.label))).join("");
+  const langSwitcher = SITE_MODE === "saf"
+    ? `<div class="lang-switch" role="group" aria-label="Language"><button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">EN</button><button type="button" class="lang-btn" data-lang="es" aria-pressed="false">ES</button><button type="button" class="lang-btn" data-lang="pt" aria-pressed="false">PT</button></div>`
+    : "";
   const suiteLinks = [
     renderAnchor(SITE_MODE === "hub" ? "/" : "https://cleanmolecules.org/", "cleanmolecules.org"),
     renderAnchor(SITE_MODE === "saf" ? "/" : "https://saf.report/", "saf.report"),
@@ -694,7 +702,7 @@ function renderShell({ title, description, canonicalPath, jsonLd, extraHead = ""
   <header class="topbar">
     <div class="wrap nav">
       <a class="brand" href="/"><span class="brand-dot"></span>${escHtml(cfg.brand)}</a>
-      <nav class="nav-links">${navHtml}</nav>
+      <nav class="nav-links">${navHtml}${langSwitcher}</nav>
     </div>
   </header>
   ${bodyHtml}
@@ -798,12 +806,12 @@ function renderHubHomePage(safDeals, smfDeals) {
     <div class="grid-2" style="margin-bottom:24px;">
       <div class="card outlet-card">
         <div>
-          <div style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0284C7;margin-bottom:6px;">Outlet 01 &middot; Aviation SAF &amp; e-SAF</div>
+          <div style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0F5C6E;margin-bottom:6px;">Outlet 01 &middot; Aviation SAF &amp; e-SAF</div>
           <h2 style="margin:0 0 10px;font-size:22px;">SAF.REPORT</h2>
           <p style="color:#334155;font-size:14.5px;margin:0 0 14px;">Dedicated aviation ledger tracking bankable SAF offtake deals, e-SAF FID decisions, HEFA/AtJ/PtL pathways, <strong>ReFuelEU Aviation (EU 2023/2405)</strong>, <strong>UK SAF Mandate</strong>, <strong>CORSIA</strong>, and <strong>UDB/PoS</strong> compliance signals.</p>
           <p style="font-size:13.5px;color:var(--muted);margin:0 0 18px;"><strong>${safDeals.length} verified records</strong> &middot; Esri dark world map, LIVE DESK ticker &amp; per-deal SEO dossiers</p>
         </div>
-        <div>${renderAnchor("https://saf.report/", "Open saf.report &rarr;", 'class="btn" style="background:#0284C7;"')}</div>
+        <div>${renderAnchor("https://saf.report/", "Open saf.report &rarr;", 'class="btn" style="background:#0F5C6E;"')}</div>
       </div>
       <div class="card outlet-card smf">
         <div>
@@ -922,13 +930,13 @@ function renderOutletHomePage(records) {
   const bodyHtml = `
   <section class="hero">
     <div class="wrap">
-      <h1>${escHtml(cfg.tagline)}</h1>
-      <p>${escHtml(cfg.desc)}</p>
+      <h1 data-i18n="hero_h1">${escHtml(cfg.tagline)}</h1>
+      <p data-i18n="hero_p">${escHtml(cfg.desc)}</p>
       <div class="kpis">
-        <div class="kpi"><div class="label">Verified Records</div><div class="val">${records.length}</div><div class="sub">${isSaf ? "Approved aviation SAF deals" : "Verified maritime fuel records"}</div></div>
-        <div class="kpi"><div class="label">${isSaf ? "Regions Covered" : "Corridors Covered"}</div><div class="val">${regions.length}</div><div class="sub">Global project &amp; hub footprint</div></div>
-        <div class="kpi"><div class="label">Fuel Pathways</div><div class="val">${pathways.length}</div><div class="sub">${isSaf ? "HEFA, AtJ, e-SAF &amp; PtL" : "Methanol, Ammonia, HVO, Bio-LNG"}</div></div>
-        <div class="kpi"><div class="label">Regulatory Focus</div><div class="val">${isSaf ? "ReFuelEU" : "FuelEU"}</div><div class="sub">${isSaf ? "UK SAF &middot; CORSIA &middot; UDB/PoS" : "EU ETS &middot; Bunkering Readiness"}</div></div>
+        <div class="kpi"><div class="label" data-i18n="kpi_rec">Verified Records</div><div class="val">${records.length}</div><div class="sub">${isSaf ? "Approved aviation SAF deals" : "Verified maritime fuel records"}</div></div>
+        <div class="kpi"><div class="label" data-i18n="kpi_reg">${isSaf ? "Regions Covered" : "Corridors Covered"}</div><div class="val">${regions.length}</div><div class="sub">Global project &amp; hub footprint</div></div>
+        <div class="kpi"><div class="label" data-i18n="kpi_pw">Fuel Pathways</div><div class="val">${pathways.length}</div><div class="sub">${isSaf ? "HEFA, AtJ, e-SAF &amp; PtL" : "Methanol, Ammonia, HVO, Bio-LNG"}</div></div>
+        <div class="kpi"><div class="label" data-i18n="kpi_focus">Regulatory Focus</div><div class="val">${isSaf ? "ReFuelEU" : "FuelEU"}</div><div class="sub">${isSaf ? "UK SAF &middot; CORSIA &middot; UDB/PoS" : "EU ETS &middot; Bunkering Readiness"}</div></div>
       </div>
     </div>
   </section>
@@ -979,7 +987,12 @@ function renderOutletHomePage(records) {
           </tbody>
         </table>
       </div>
-      ${records.length > INITIAL_ROWS ? `<div style="text-align:center;margin-top:16px;"><button id="toggleAllBtn" type="button" class="btn btn-outline">Toon alle ${records.length} projecten</button></div>` : ""}
+      ${records.length > INITIAL_ROWS ? `<div style="text-align:center;margin-top:16px;"><button id="toggleAllBtn" type="button" class="btn btn-outline">Show all ${records.length} deals</button></div>` : ""}
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:18px;" data-i18n="ma_scope_h2">M&amp;A Data Scope &amp; Digest-Only Verification</h2>
+      <p style="color:var(--muted);font-size:14px;margin:0;">Public feeds enforce <code>public_scope: latest_attestation_only</code>, serving current verified deal metadata and deterministic SHA-256 digests only. Multi-year historical time series and NDA-only verification archives remain confidential via <a href="mailto:info@cleanmolecules.org">info@cleanmolecules.org</a>.</p>
     </div>
 
     ${inquirySectionHtml()}
@@ -1010,7 +1023,12 @@ function renderOutletHomePage(records) {
         if (cnt) cnt.textContent = String(shown);
         if (btn) {
           btn.style.display = filtering ? 'none' : 'inline-block';
-          btn.textContent = expanded ? 'Toon compact overzicht (25)' : 'Toon alle ${records.length} projecten';
+          var dLang = window.__safLangDict;
+          if (dLang) {
+            btn.textContent = (expanded ? dLang.btn_top25 : dLang.btn_all).replace('{n}', '${records.length}');
+          } else {
+            btn.textContent = expanded ? 'Show top 25' : 'Show all ${records.length} deals';
+          }
         }
       }
       if (btn) btn.addEventListener('click', function(){ expanded = !expanded; apply(); });
@@ -1094,7 +1112,84 @@ function renderOutletHomePage(records) {
         });
       }
     })();
-  </script>`;
+  </script>${SITE_MODE === "saf" ? `
+  <script>
+    (function(){
+      var I18N = {
+        en: {
+          title: "SAF.REPORT | Bankable Aviation SAF, e-SAF FID & ReFuelEU Ledger",
+          hero_h1: "The Bankable SAF Index — e-SAF FID, Offtake, UDB & ReFuelEU Aviation Ledger",
+          hero_p: "Independent public ledger tracking verified aviation SAF offtake deals, e-SAF FID milestones, HEFA/AtJ/PtL pathways, ReFuelEU Aviation (EU 2023/2405), UK SAF Mandate, CORSIA, and UDB/PoS signals.",
+          kpi_rec: "Verified Records",
+          kpi_reg: "Regions Covered",
+          kpi_pw: "Fuel Pathways",
+          kpi_focus: "Regulatory Focus",
+          ma_scope_h2: "M&A Data Scope & Digest-Only Verification",
+          legal_h2: "Legal Notice, Methodological Scope & GDPR Zero-Tracking Declaration",
+          btn_all: "Show all {n} deals",
+          btn_top25: "Show top 25"
+        },
+        es: {
+          title: "SAF.REPORT | Índice SAF Bancable — e-SAF FID, Offtake y ReFuelEU Aviation",
+          hero_h1: "Índice Bancable de SAF — e-SAF FID, Offtake, UDB y ReFuelEU Aviation",
+          hero_p: "Registro público independiente de acuerdos verificados de SAF, decisiones FID de e-SAF, rutas HEFA/AtJ/PtL, ReFuelEU Aviation (UE 2023/2405), UK SAF Mandate, CORSIA y señales UDB/PoS.",
+          kpi_rec: "Registros Verificados",
+          kpi_reg: "Regiones Cubiertas",
+          kpi_pw: "Rutas Tecnológicas",
+          kpi_focus: "Foco Regulatorio",
+          ma_scope_h2: "Alcance de Datos M&A y Verificación Solo-Digest",
+          legal_h2: "Aviso Legal, Alcance Metodológico y Privacidad Zero-Tracking RGPD",
+          btn_all: "Mostrar los {n} acuerdos",
+          btn_top25: "Mostrar top 25"
+        },
+        pt: {
+          title: "SAF.REPORT | Índice SAF Bancável — e-SAF FID, Offtake e ReFuelEU Aviation",
+          hero_h1: "Índice Bancável de SAF — e-SAF FID, Offtake, UDB e ReFuelEU Aviation",
+          hero_p: "Registo público independente de acordos verificados de SAF, marcos FID de e-SAF, rotas HEFA/AtJ/PtL, ReFuelEU Aviation (UE 2023/2405), UK SAF Mandate, CORSIA e sinais UDB/PoS.",
+          kpi_rec: "Registos Verificados",
+          kpi_reg: "Regiões Cobertas",
+          kpi_pw: "Rotas de Combustível",
+          kpi_focus: "Foco Regulatório",
+          ma_scope_h2: "Escopo de Dados M&A e Verificação Apenas-Digest",
+          legal_h2: "Aviso Legal, Escopo Metodológico e Privacidade Zero-Tracking RGPD",
+          btn_all: "Mostrar os {n} acordos",
+          btn_top25: "Mostrar top 25"
+        }
+      };
+      var TOTAL = ${records.length};
+      function applyLang(code, pushUrl){
+        var lang = (code === 'es' || code === 'pt') ? code : 'en';
+        var dict = I18N[lang];
+        document.documentElement.lang = lang;
+        document.title = dict.title;
+        document.querySelectorAll('[data-i18n]').forEach(function(el){
+          var k = el.getAttribute('data-i18n');
+          if (dict[k]) el.textContent = dict[k];
+        });
+        window.__safLangDict = dict;
+        var btn = document.getElementById('toggleAllBtn');
+        if (btn) {
+          var isExp = btn.textContent.toLowerCase().includes('25');
+          btn.textContent = (isExp ? dict.btn_top25 : dict.btn_all).replace('{n}', String(TOTAL));
+        }
+        document.querySelectorAll('.lang-btn').forEach(function(b){
+          var act = b.getAttribute('data-lang') === lang;
+          b.classList.toggle('active', act);
+          b.setAttribute('aria-pressed', act ? 'true' : 'false');
+        });
+        if (pushUrl) {
+          var u = new URL(location.href);
+          u.searchParams.set('lang', lang);
+          history.replaceState({}, '', u.pathname + u.search + u.hash);
+        }
+      }
+      var ql = (new URLSearchParams(location.search).get('lang') || 'en').toLowerCase();
+      applyLang(ql, false);
+      document.querySelectorAll('.lang-btn').forEach(function(b){
+        b.addEventListener('click', function(){ applyLang(b.getAttribute('data-lang'), true); });
+      });
+    })();
+  </script>` : ""}`;
 
   return renderShell({ title: cfg.title, description: cfg.desc, canonicalPath: "/", jsonLd, extraHead, bodyHtml });
 }
