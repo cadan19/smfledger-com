@@ -190,17 +190,91 @@ function coordsForRegion(regionText, hubs, idx) {
   ];
 }
 
+function isMeaningful(v) {
+  const s = String(v ?? "").trim().toLowerCase();
+  return Boolean(s && s !== "tbd" && s !== "not stated" && s !== "n/a" && s !== "—" && s !== "-" && s !== "neither" && s !== "other" && s !== "global" && s !== "global / unspecified" && s !== "unknown");
+}
+
+function normEntity(s) {
+  return String(s ?? "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(inc|corp|corporation|ltd|limited|llc|plc|group|airlines|aviation|corp|sa|ag|nv|bv|se|gmbh)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
+
+function normPathwayKey(s) {
+  const low = String(s ?? "").toLowerCase().trim();
+  if (!low || low === "tbd" || low === "not stated") return "";
+  if (low.includes("e-saf") || low.includes("ptl") || low.includes("power-to-liquid")) return "esaf";
+  if (low.includes("alcohol-to-jet") || low.includes("atj")) return "atj";
+  if (low.includes("hefa")) return "hefa";
+  if (low.includes("ft") || low.includes("fischer")) return "ft";
+  return low.replace(/[^a-z0-9]+/g, "");
+}
+
+function extractRegulatoryTags(r, mode) {
+  const hay = [r.regime, r.udbPos, r.pathway, r.claimType, r.region, r.title].join(" ").toLowerCase();
+  const tags = [];
+  if (mode === "saf") {
+    if (/refueleu|eu 2023\/2405|\beu\b|e-saf|ptl/.test(hay)) tags.push("ReFuelEU 2023/2405");
+    if (/\budb\b|union database|\bpos\b|proof of sustainability|counts/.test(hay)) tags.push("UDB / PoS");
+    if (/red ?iii|rfnbo|e-saf|ptl|2023\/1184|2023\/1185/.test(hay)) tags.push("RED III / RFNBO");
+    if (/uk saf|\buk\b/.test(hay)) tags.push("UK SAF Mandate");
+    if (/corsia|icao/.test(hay)) tags.push("ICAO CORSIA");
+    if (/45z|40b|greet|\bna\b|\bus\b/.test(hay)) tags.push("US IRA 45Z");
+    if (/singapore|japan|apac/.test(hay)) tags.push("SG/JP Mandate");
+  } else {
+    if (/fueleu|methanol|ammonia|bio-?lng|hvo|\beu\b|ara|rotterdam|antwerp|med/.test(hay)) tags.push("FuelEU 2023/1805");
+    if (/eu ets|\beu\b|ara|rotterdam|antwerp|med/.test(hay)) tags.push("EU ETS Maritime");
+    if (/afir|bunkering|sts|terminal|lng/.test(hay)) tags.push("AFIR 2023/1804");
+    if (/imo|net-?zero|gfi|global/.test(hay)) tags.push("IMO Net-Zero / GFI");
+    if (/methanol|ammonia|hydrogen|igf/.test(hay)) tags.push("IGF Code");
+    if (/iscc|rsb|certif|bio-/.test(hay)) tags.push("ISCC / RSB");
+  }
+  return [...new Set(tags)].slice(0, 4);
+}
+
+function scoreSafRecord(rec, isLegacy) {
+  let score = 0;
+  if (isMeaningful(rec.volume)) score += 4;
+  if (isMeaningful(rec.pathway)) score += 2;
+  if (isMeaningful(rec.udbPos)) score += 2;
+  if (isMeaningful(rec.regime)) score += 2;
+  if (rec.sourceUrl) score += 1;
+  if (!isLegacy) score += 2;
+  return score;
+}
+
+function mergeSafPair(winner, loser) {
+  const merged = { ...winner };
+  for (const field of ["volume", "pathway", "udbPos", "regime", "years", "claimType", "sourceUrl", "sourceLabel", "region"]) {
+    if (!isMeaningful(merged[field]) && isMeaningful(loser[field])) {
+      merged[field] = loser[field];
+    }
+  }
+  if (String(loser.date || "") > String(merged.date || "")) merged.date = loser.date;
+  merged.digest = sha256Full({
+    key: merged.key, buyer: merged.buyer, producer: merged.producer,
+    region: merged.region, pathway: merged.pathway, tier: merged.tier,
+    regime: merged.regime, volume: merged.volume, udbPos: merged.udbPos, date: merged.date,
+  });
+  merged.digestShort = merged.digest.slice(0, 10);
+  merged.regTags = extractRegulatoryTags(merged, "saf");
+  return merged;
+}
+
 function normalizeSafDeals(safDealsJson, safReportJson) {
-  const seen = new Set();
-  const out = [];
+  const candidates = [];
 
   const listA = Array.isArray(safDealsJson?.deals) ? safDealsJson.deals : [];
   for (const d of listA) {
     const buyer = toText(d.buyer, "Unknown");
     const producer = toText(d.producer, "TBD");
-    const key = slugify(d.id || `${buyer}-${producer}`);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const rawId = String(d.id || `${buyer}-${producer}`);
+    const isLegacy = /^legacy-/i.test(rawId);
+    const key = slugify(rawId.replace(/^legacy-/i, ""));
     const region = toText(d.regions || d.region, "Global");
     const pathway = toText(d.pathway || d.fuel_pathway, "Not stated");
     const status = toText(d.status || d.claim_tier, "Announced MoU");
@@ -224,21 +298,19 @@ function normalizeSafDeals(safDealsJson, safReportJson) {
       sourceUrl: /^https?:\/\//i.test(srcUrl) ? srcUrl : "",
       sourceLabel: toText(d.sourceLabel || d.source_label, "Official Source"),
       hubs: [],
+      _isLegacy: isLegacy,
     };
-    record.digest = sha256Full(record);
-    record.digestShort = record.digest.slice(0, 10);
-    out.push(record);
+    record._score = scoreSafRecord(record, isLegacy);
+    candidates.push(record);
   }
 
   const listB = Array.isArray(safReportJson?.deals) ? safReportJson.deals : [];
   for (const d of listB) {
     const buyer = toText(d.buyer, "Unknown");
     const producer = toText(d.producer, "TBD");
-    const pairSlug = slugify(`${buyer}-${producer}`);
-    const idSlug = slugify(d.deal_id || pairSlug);
-    if (seen.has(pairSlug) || seen.has(idSlug)) continue;
-    seen.add(idSlug);
-    seen.add(pairSlug);
+    const rawId = String(d.deal_id || `${buyer}-${producer}`);
+    const isLegacy = /^legacy-/i.test(rawId);
+    const key = slugify(rawId.replace(/^legacy-/i, ""));
     const region = toText(d.region, "Global");
     const pathway = toText(d.pathway, "Not stated");
     const status = toText(d.claim_tier, "Announced MoU");
@@ -246,8 +318,8 @@ function normalizeSafDeals(safDealsJson, safReportJson) {
     const srcUrl = toText(d.primary_source_url, "");
     const vol = d.volume_kt_yr != null ? `${d.volume_kt_yr} kt/yr` : "TBD";
     const record = {
-      key: `saf:${idSlug}`,
-      slug: idSlug,
+      key: `saf:${key}`,
+      slug: key,
       title: `${buyer} × ${producer}`,
       buyer,
       producer,
@@ -263,10 +335,59 @@ function normalizeSafDeals(safDealsJson, safReportJson) {
       sourceUrl: /^https?:\/\//i.test(srcUrl) ? srcUrl : "",
       sourceLabel: toText(d.source_type, "Public Source"),
       hubs: [],
+      _isLegacy: isLegacy,
     };
-    record.digest = sha256Full(record);
-    record.digestShort = record.digest.slice(0, 10);
-    out.push(record);
+    record._score = scoreSafRecord(record, isLegacy);
+    candidates.push(record);
+  }
+
+  // Sort richest & non-legacy first so the richest canonical record wins and backfills any blank fields from duplicates
+  candidates.sort((a, b) => (b._score - a._score) || String(b.date).localeCompare(String(a.date)));
+
+  const out = [];
+  const bySlug = new Map();
+  const byPair = new Map();
+
+  for (const c of candidates) {
+    const nb = normEntity(c.buyer);
+    const np = normEntity(c.producer);
+    const pwKey = normPathwayKey(c.pathway);
+    const isWildcardBuyer = !nb || nb === "tbd" || nb === "openmarket" || nb === "unknown";
+
+    let existingIdx = -1;
+    if (bySlug.has(c.slug)) {
+      existingIdx = bySlug.get(c.slug);
+    } else if (np && np !== "tbd") {
+      const pairKey = `${nb}::${np}`;
+      if (!isWildcardBuyer && byPair.has(pairKey)) {
+        const candIdx = byPair.get(pairKey);
+        const exPw = normPathwayKey(out[candIdx].pathway);
+        if (!pwKey || !exPw || pwKey === exPw) existingIdx = candIdx;
+      } else if (isWildcardBuyer && pwKey) {
+        const wildKey = `${nb}::${np}::${pwKey}`;
+        if (byPair.has(wildKey)) existingIdx = byPair.get(wildKey);
+      }
+    }
+
+    if (existingIdx >= 0) {
+      out[existingIdx] = mergeSafPair(out[existingIdx], c);
+      continue;
+    }
+
+    const clean = { ...c };
+    delete clean._isLegacy;
+    delete clean._score;
+    clean.digest = sha256Full(clean);
+    clean.digestShort = clean.digest.slice(0, 10);
+    clean.regTags = extractRegulatoryTags(clean, "saf");
+
+    const idx = out.length;
+    out.push(clean);
+    bySlug.set(clean.slug, idx);
+    if (np && np !== "tbd") {
+      if (!isWildcardBuyer) byPair.set(`${nb}::${np}`, idx);
+      else if (pwKey) byPair.set(`${nb}::${np}::${pwKey}`, idx);
+    }
   }
 
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.title.localeCompare(b.title));
@@ -310,6 +431,7 @@ function normalizeSmfDeals(smfJson) {
     const digest = sha256Full(record);
     record.digest = digest;
     record.digestShort = record.evidenceHashShort || digest.slice(0, 10);
+    record.regTags = extractRegulatoryTags(record, "smf");
     out.push(record);
   }
   return out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.title.localeCompare(b.title));
@@ -383,6 +505,7 @@ th{text-align:left;padding:10px;border-bottom:2px solid var(--border);color:var(
 td{padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 tr:hover td{background:#F8FAFC}
 tr.extra-row{display:none}
+.tag{display:inline-block;padding:1px 6px;margin:2px 3px 0 0;border-radius:4px;font-size:10.5px;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;white-space:nowrap}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
 .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
 .faq-item{border-top:1px solid var(--border);padding:14px 0}.faq-item:first-child{border-top:none;padding-top:0}
@@ -702,7 +825,7 @@ function renderHubHomePage(safDeals, smfDeals) {
       </div>
       <div class="faq-item">
         <h3>2. Which regulatory regimes are tracked across both outlets?</h3>
-        <p><strong>Aviation (<code>saf.report</code>):</strong> ReFuelEU Aviation (Regulation (EU) 2023/2405), UK SAF Mandate, ICAO CORSIA, and Union Database (UDB) / PoS-PoC readiness. <strong>Maritime (<code>smfledger.com</code>):</strong> FuelEU Maritime GHG-intensity trajectories, EU ETS shipping exposure, ISCC/RSB GHG certification, and port bunkering readiness (STS / active terminals vs. feasibility only).</p>
+        <p><strong>Aviation (<code>saf.report</code>):</strong> ReFuelEU Aviation (EU 2023/2405) + Union Database (UDB) / PoS, RED III (EU 2023/2413) &amp; RFNBO Delegated Acts (2023/1184 &amp; 2023/1185), UK SAF Mandate &amp; Revenue Certainty Mechanism, ICAO CORSIA (CEF), US IRA Section 45Z / 40B (GREET), Singapore Sustainable Air Hub (1% SAF levy 2026) &amp; Japan GX (10% SAF 2030). <strong>Maritime (<code>smfledger.com</code>):</strong> FuelEU Maritime (EU 2023/1805, 2% RFNBO sub-target), EU ETS Maritime (EU 2023/959 &amp; MRV 2015/757), AFIR (EU 2023/1804), IMO GHG Strategy &amp; Net-Zero Framework (GFI), IGF Code, and ISCC EU / RSB certification.</p>
       </div>
       <div class="faq-item">
         <h3>3. Why are public records digest-only and how are hashes verified?</h3>
@@ -785,7 +908,7 @@ function renderOutletHomePage(records) {
       <td><a href="/d/${escHtml(r.slug)}/" style="font-weight:600;">${escHtml(r.title)}</a><div class="mono" style="color:var(--muted);margin-top:2px;">${escHtml(r.key)} &middot; ${escHtml(r.date)}</div></td>
       <td><strong>${escHtml(r.region)}</strong><div style="font-size:12px;color:var(--muted);">${escHtml(r.pathway)}</div></td>
       <td>${badgePill(r.tier, tierTone(r.tier))}<div style="font-size:12px;color:var(--muted);margin-top:2px;">Vol: ${escHtml(r.volume)}</div></td>
-      <td>${escHtml(r.regime)}<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${isSaf ? "UDB/PoS" : "GHG"}: ${escHtml(r.udbPos)}</div></td>
+      <td>${escHtml(r.regime)}<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${isSaf ? "UDB/PoS" : "GHG"}: ${escHtml(r.udbPos)}</div><div style="margin-top:3px;">${(r.regTags || []).map((t) => `<span class="tag">${escHtml(t)}</span>`).join("")}</div></td>
       <td class="mono" style="white-space:nowrap;">
         <a href="/d/${escHtml(r.slug)}/">Dossier &rarr;</a>
         <div style="color:var(--muted);margin-top:2px;">#${escHtml(r.digestShort)}</div>
