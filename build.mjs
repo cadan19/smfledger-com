@@ -10,6 +10,7 @@ const SITE_CFG = {
     siteCode: "all",
     domain: "https://cleanmolecules.org",
     brand: "Clean Molecules",
+    faviconLabel: "CM",
     tagline: "Independent Observatory for Bankable Aviation SAF & Sustainable Maritime Fuels",
     title: "Clean Molecules | Aviation SAF & Sustainable Maritime Fuels Benchmark Suite",
     desc: "Institutional digest-only benchmark suite coordinating saf.report (ReFuelEU Aviation, UK SAF Mandate, CORSIA, UDB/PoS) and smfledger.com (e-methanol, bio-methanol, green ammonia, HVO, Bio-LNG, FuelEU Maritime, EU ETS).",
@@ -29,6 +30,7 @@ const SITE_CFG = {
     siteCode: "saf",
     domain: "https://saf.report",
     brand: "SAF.REPORT",
+    faviconLabel: "SAF",
     tagline: "The Bankable SAF Index — e-SAF FID, Offtake, UDB & ReFuelEU Aviation Ledger",
     title: "SAF.REPORT | Bankable Aviation SAF, e-SAF FID & ReFuelEU Ledger",
     desc: "Independent public ledger tracking verified aviation SAF offtake deals, e-SAF FID milestones, HEFA/AtJ/PtL pathways, ReFuelEU Aviation (EU 2023/2405), UK SAF Mandate, CORSIA, and UDB/PoS signals.",
@@ -48,6 +50,7 @@ const SITE_CFG = {
     siteCode: "smf",
     domain: "https://smfledger.com",
     brand: "SMF Ledger",
+    faviconLabel: "SMF",
     tagline: "Global Sustainable Maritime Fuels & Bunkering Readiness Ledger",
     title: "SMF Ledger | Sustainable Maritime Fuels, Bunkering & FuelEU Maritime Ledger",
     desc: "Cryptographically chained maritime fuels ledger tracking e-methanol, bio-methanol, green ammonia, HVO/Bio-Diesel, Bio-LNG, hydrogen, bunkering readiness, FuelEU Maritime, and EU ETS compliance signals.",
@@ -689,6 +692,7 @@ function renderShell({ title, description, canonicalPath, jsonLd, extraHead = ""
   <title>${escHtml(title)}</title>
   <meta name="description" content="${escHtml(description)}"/>
   <link rel="canonical" href="${escHtml(canonicalUrl)}"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
   <meta property="og:type" content="website"/>
   <meta property="og:title" content="${escHtml(title)}"/>
   <meta property="og:description" content="${escHtml(description)}"/>
@@ -1194,6 +1198,19 @@ function renderOutletHomePage(records) {
   return renderShell({ title: cfg.title, description: cfg.desc, canonicalPath: "/", jsonLd, extraHead, bodyHtml });
 }
 
+function buildFaviconSvg() {
+  const label = cfg.faviconLabel || "CM";
+  const fontSize = label.length <= 2 ? 28 : 21.5;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${escXml(cfg.brand)}">`,
+    `  <rect width="64" height="64" rx="14" fill="#0F5C6E"/>`,
+    `  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.5"/>`,
+    `  <text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-weight="800" font-size="${fontSize}" letter-spacing="-0.5" fill="#FFFFFF">${escXml(label)}</text>`,
+    `</svg>`,
+    ``,
+  ].join("\n");
+}
+
 function buildLlmsTxt(safDeals, smfDeals, full = false) {
   const active = SITE_MODE === "saf" ? safDeals : (SITE_MODE === "smf" ? smfDeals : [...safDeals, ...smfDeals]);
   const lines = [
@@ -1289,6 +1306,7 @@ async function main() {
     }
   }
 
+  fs.writeFileSync(path.join(DIST_DIR, "favicon.svg"), buildFaviconSvg(), "utf8");
   fs.writeFileSync(path.join(DIST_DIR, "llms.txt"), buildLlmsTxt(safDeals, smfDeals, false), "utf8");
   fs.writeFileSync(path.join(DIST_DIR, "llms-full.txt"), buildLlmsTxt(safDeals, smfDeals, true), "utf8");
   fs.writeFileSync(path.join(DIST_DIR, "openapi.json"), JSON.stringify(buildOpenApi(), null, 2) + "\n", "utf8");
