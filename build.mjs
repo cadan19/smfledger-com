@@ -733,6 +733,7 @@ function renderDetailPage(r) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Dataset",
+    license: "https://creativecommons.org/licenses/by/4.0/",
     name: `${r.title} — ${cfg.brand}`,
     description: desc,
     url: `${cfg.domain}${pagePath}`,
@@ -887,6 +888,7 @@ function renderOutletHomePage(records) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Dataset",
+    license: "https://creativecommons.org/licenses/by/4.0/",
     name: cfg.title,
     description: cfg.desc,
     url: `${cfg.domain}/`,
